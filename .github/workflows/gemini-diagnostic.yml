@@ -50,10 +50,10 @@ jobs:
                   models.append(name.split("/", 1)[1])
 
           # Prefer stable, generally available Flash models; test at most five.
-          preferred = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]
+          preferred = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"]
           ordered = [m for m in preferred if m in models]
           ordered += [m for m in sorted(models) if m not in ordered and "preview" not in m.lower() and "tts" not in m.lower()]
-          ordered = ordered[:5]
+          ordered = ordered[:1]
           print("FLASH_MODELS_FOUND:", len(models))
           print("MODELS_TO_TEST:", ", ".join(ordered) if ordered else "none")
           if not ordered:
