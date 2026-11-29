@@ -41,3 +41,4 @@ Open `index.html` in a modern browser. The site currently has no build step or p
 ## Publishing
 
 Cloudflare Pages is connected to the `main` branch. Updates committed to that branch can trigger a new deployment according to the Pages project settings.
+
