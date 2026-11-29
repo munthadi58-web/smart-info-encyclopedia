@@ -51,59 +51,75 @@ def parse_feed(xml_bytes, source, category):
     return found
 
 def gemini(prompt):
-    """Call Gemini with bounded retries and a secondary model for transient outages."""
+    """Discover models enabled for this API key, then retry transient failures."""
     import time
     key = os.environ["GEMINI_API_KEY"]
+    headers = {"Content-Type": "application/json", "x-goog-api-key": key}
+    base = "https://generativelanguage.googleapis.com/v1beta"
     payload = {"contents":[{"parts":[{"text":prompt}]}],
                "generationConfig":{"temperature":0.35,"responseMimeType":"application/json"}}
-    models = []
-    for model in [MODEL, "gemini-3.7-flash", "gemini-2.5-flash"]:
-        if model and model not in models:
-            models.append(model)
+
+    # Ask the API which models this exact key/project can use; never guess a model ID.
+    list_req = urllib.request.Request(base + "/models?pageSize=1000",
+                                      headers={"x-goog-api-key": key})
+    try:
+        with urllib.request.urlopen(list_req, timeout=45) as response:
+            available = json.loads(response.read().decode()).get("models", [])
+    except Exception as exc:
+        raise RuntimeError("Could not retrieve models enabled for this Gemini API key: " + str(exc))
+
+    usable = []
+    preferred = [MODEL, "gemini-2.5-flash", "gemini-2.0-flash"]
+    for model in available:
+        name = model.get("name", "")
+        methods = model.get("supportedGenerationMethods", [])
+        if name.startswith("models/") and "generateContent" in methods:
+            model_id = name.split("/", 1)[1]
+            if "flash" in model_id.lower() and model_id not in usable:
+                usable.append(model_id)
+    ordered = [m for m in preferred if m in usable]
+    ordered += [m for m in usable if m not in ordered]
+    if not ordered:
+        raise RuntimeError("This API key has no available Flash model supporting generateContent.")
+
     last_error = None
-    for model in models:
-        url = "https://generativelanguage.googleapis.com/v1beta/models/" + urllib.parse.quote(model, safe="-") + ":generateContent"
+    for model in ordered[:4]:
+        url = base + "/models/" + urllib.parse.quote(model, safe="-._") + ":generateContent"
         data = json.dumps(payload).encode()
-        for attempt in range(4):
-            req = urllib.request.Request(
-                url, data=data,
-                headers={"Content-Type": "application/json", "x-goog-api-key": key},
-                method="POST"
-            )
+        for attempt in range(3):
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=180) as response:
+                with urllib.request.urlopen(req, timeout=120) as response:
                     result = json.loads(response.read().decode())
                 candidates = result.get("candidates") or []
                 if not candidates:
-                    raise ValueError("Gemini returned no candidates: " + json.dumps(result)[:800])
+                    raise RuntimeError("Gemini returned no candidates: " + json.dumps(result)[:800])
                 parts = candidates[0].get("content", {}).get("parts", [])
-                text = next((part.get("text", "") for part in parts if part.get("text")), "")
-                if not text:
-                    raise ValueError("Gemini returned an empty response.")
-                return json.loads(text)
+                answer = next((part.get("text", "") for part in parts if part.get("text")), "")
+                if not answer:
+                    raise RuntimeError("Gemini returned an empty response.")
+                return json.loads(answer)
             except urllib.error.HTTPError as exc:
-                detail = exc.read().decode("utf-8", "replace")[:1200]
+                detail = exc.read().decode("utf-8", "replace")[:1000]
                 last_error = RuntimeError(f"{model}: HTTP {exc.code}: {detail}")
                 if exc.code in (429, 500, 502, 503, 504):
-                    if attempt < 3:
-                        delay = min(60, 8 * (2 ** attempt))
-                        print(f"Gemini {model} temporarily unavailable (HTTP {exc.code}); retrying in {delay}s.")
+                    if attempt < 2:
+                        delay = 5 * (2 ** attempt)
+                        print(f"{model} temporarily unavailable (HTTP {exc.code}); retrying in {delay}s.")
                         time.sleep(delay)
                         continue
                     break
-                if exc.code == 404:
-                    print(f"Gemini model {model} is unavailable; trying fallback model.")
+                if exc.code in (400, 404):
+                    print(f"{model} is not usable for this request; trying another enabled model.")
                     break
                 raise last_error
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-                last_error = RuntimeError(f"{model}: temporary connection/response error: {exc}")
-                if attempt < 3:
-                    delay = min(60, 8 * (2 ** attempt))
-                    print(f"Gemini {model} connection issue; retrying in {delay}s.")
-                    time.sleep(delay)
+                last_error = RuntimeError(f"{model}: request/response error: {exc}")
+                if attempt < 2:
+                    time.sleep(5 * (2 ** attempt))
                     continue
                 break
-    raise RuntimeError("All Gemini models/retries failed. Last error: " + str(last_error))
+    raise RuntimeError("All discovered Flash models failed. Last error: " + str(last_error))
 
 def main():
     if not os.getenv("GEMINI_API_KEY"):
