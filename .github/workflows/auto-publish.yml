@@ -1,0 +1,43 @@
+name: Smart Info — bilingual auto publishing
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smart-info-auto-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate and validate one bilingual article
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python scripts/generate_articles.py
+      - name: Commit published content
+        run: |
+          if git diff --quiet -- content/articles.json content/seen.json; then
+            echo "No content changes to publish."
+            exit 0
+          fi
+          git config user.name "smart-info-publisher[bot]"
+          git config user.email "smart-info-publisher[bot]@users.noreply.github.com"
+          git add content/articles.json content/seen.json
+          git commit -m "Publish reviewed bilingual article"
+          git push origin HEAD:main
