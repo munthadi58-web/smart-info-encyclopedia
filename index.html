@@ -40,6 +40,8 @@ html[data-theme="dark"] input{background:#101d30;color:#eef4fc;border-color:#344
 html[data-theme="dark"] .ad-note{background:#111f33;border-color:#344b64;color:#a9b7ca}
 @media(max-width:650px){.nav-actions{gap:6px}.theme-toggle{width:36px;height:36px}.search-wrap{max-width:none}.suggestion-item{padding:10px 12px}}
 
+
+.source-note{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}.source-note a{color:var(--blue);font-weight:700;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -69,11 +71,27 @@ const posts=[
 {cat:"apps",icon:"🔐",ar:"كيف تنشئ كلمة مرور قوية؟",en:"How to create a strong password",descAr:"تعرف على كلمات المرور الطويلة ومدير كلمات المرور والمصادقة متعددة العوامل.",descEn:"Learn about long passwords, password managers and multi-factor authentication.",bodyAr:"استخدم كلمة مرور طويلة وفريدة لكل حساب، ويفضل أن تكون عبارة مرور يسهل تذكرها ويصعب تخمينها. لا تعِد استخدام كلمة المرور نفسها في مواقع مختلفة.\n\nيساعد مدير كلمات المرور الموثوق على إنشاء كلمات قوية وحفظها. فعّل المصادقة متعددة العوامل، ويفضل استخدام تطبيق مصادقة أو مفتاح أمان عندما يكون متاحاً.",bodyEn:"Use a long, unique password for every account. A memorable passphrase can be easier to manage and harder to guess. Never reuse the same password across different services.\n\nA reputable password manager can generate and store strong passwords. Enable multi-factor authentication, preferably with an authenticator app or security key when available."}
 ,{cat:"apps",icon:"🛡️",ar:"5 خطوات بسيطة لحماية حساباتك من الاختراق",en:"5 Simple Ways to Protect Your Online Accounts",descAr:"خطوات عملية لحماية كلمات المرور وحساباتك من محاولات الاختراق.",descEn:"Practical steps to protect your passwords and online accounts.",bodyAr:"1. استخدم كلمة مرور طويلة ومختلفة لكل حساب.\n\n2. فعّل المصادقة الثنائية.\n\n3. لا تفتح الروابط المشبوهة.\n\n4. حدّث هاتفك وتطبيقاتك باستمرار.\n\n5. راجع الأجهزة والجلسات المسجّلة في حساباتك.\n\nتذكّر: لا تشارك رمز التحقق مع أي شخص، حتى لو ادّعى أنه من الدعم الفني.",bodyEn:"1. Use a long, unique password for every account.\n\n2. Enable two-factor authentication.\n\n3. Avoid suspicious links.\n\n4. Keep your phone and apps updated.\n\n5. Review devices and active login sessions.\n\nRemember: Never share verification codes with anyone, even someone claiming to be customer support."}
 ];
+async function loadPublishedArticles(){
+ try{
+  const response=await fetch("content/articles.json",{cache:"no-store"});
+  if(!response.ok)throw new Error("content feed unavailable");
+  const items=await response.json();
+  if(!Array.isArray(items))throw new Error("invalid content feed");
+  const known=new Set(posts.map(p=>p.id).filter(Boolean));
+  items.forEach(item=>{
+   if(!item||!item.id||known.has(item.id))return;
+   posts.push({id:item.id,cat:item.category,icon:"✦",ar:item.title_ar,en:item.title_en,
+    descAr:item.summary_ar,descEn:item.summary_en,bodyAr:item.body_ar,bodyEn:item.body_en,
+    sourceName:item.source_name,sourceUrl:item.source_url,publishedAt:item.published_at});
+  });
+  renderPosts();
+ }catch(error){console.warn("Smart Info published articles:",error.message)}
+}
 let lang="ar",filter="all",query="";
 const t=(a,e)=>lang==="ar"?a:e;
 function renderCats(){document.getElementById("cats").innerHTML=cats.map(c=>'<a class="cat" href="#latest" data-cat="'+c.id+'"><span class="ico">'+c.icon+'</span><span><b>'+t(c.ar,c.en)+'</b><small>'+t("اكتشف المقالات","Explore articles")+'</small></span></a>').join("");document.querySelectorAll("[data-cat]").forEach(el=>el.onclick=()=>{filter=el.dataset.cat;renderPosts()})}
 function renderPosts(){const list=posts.filter(p=>(filter==="all"||p.cat===filter)&&(!query||normalizeSearch(p.ar+" "+p.en+" "+p.descAr+" "+p.descEn).includes(normalizeSearch(query))));document.getElementById("articles").innerHTML=list.map(p=>'<article class="card"><div class="thumb">'+p.icon+'</div><div class="cardbody"><div class="tag">'+t(cats.find(c=>c.id===p.cat).ar,cats.find(c=>c.id===p.cat).en)+'</div><h3>'+t(p.ar,p.en)+'</h3><p>'+t(p.descAr,p.descEn)+'</p><a class="read" href="#" data-open="'+posts.indexOf(p)+'">'+t("اقرأ المقال ←","Read article →")+'</a></div></article>').join("");document.getElementById("empty").style.display=list.length?"none":"block";document.querySelectorAll("[data-open]").forEach(el=>el.onclick=e=>{e.preventDefault();openPost(+el.dataset.open)})}
-function openPost(i){const p=posts[i];document.getElementById("detail").innerHTML='<div class="tag">'+t(cats.find(c=>c.id===p.cat).ar,cats.find(c=>c.id===p.cat).en)+'</div><h2>'+t(p.ar,p.en)+'</h2><p style="white-space:pre-line;line-height:2">'+t(p.bodyAr,p.bodyEn)+'</p><p style="font-size:12px;color:#7a8d9c">'+t("محتوى تعليمي عام. تحقق من المصادر الرسمية في المسائل المتغيرة أو الحساسة.","General educational content. Check official sources for changing or sensitive matters.")+'</p>';document.getElementById("modal").classList.add("open")}
+function openPost(i){const p=posts[i];const source=p.sourceUrl?'<p class="source-note">'+(lang==="ar"?"المصدر: ":"Source: ")+'<a href="'+escapeHTML(p.sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(p.sourceName||"Original source")+'</a></p>':"";document.getElementById("detail").innerHTML='<div class="tag">'+t(cats.find(c=>c.id===p.cat).ar,cats.find(c=>c.id===p.cat).en)+'</div><h2>'+t(p.ar,p.en)+'</h2><p style="white-space:pre-line;line-height:2">'+t(p.bodyAr,p.bodyEn)+'</p>'+source+'<p style="font-size:12px;color:#7a8d9c">'+t("محتوى تعليمي عام. تحقق من المصادر الرسمية في المسائل المتغيرة أو الحساسة.","General educational content. Check official sources for changing or sensitive matters.")+'</p>';document.getElementById("modal").classList.add("open")}
 function setLang(next){lang=next;document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.querySelectorAll("[data-ar]").forEach(el=>{el.innerHTML=el.dataset[lang]});document.getElementById("lang").textContent=lang==="ar"?"English":"العربية";document.getElementById("q").placeholder=t("ابحث عن معلومة...","Search for information...");renderCats();renderPosts()}
 document.getElementById("lang").onclick=()=>setLang(lang==="ar"?"en":"ar");
 const searchInput=document.getElementById("q"),suggestionBox=document.getElementById("searchSuggestions");
@@ -98,5 +116,5 @@ function applyTheme(theme){const dark=theme==="dark";document.documentElement.da
 let initialTheme="light";try{initialTheme=localStorage.getItem(themeKey)||"light"}catch(e){}
 applyTheme(initialTheme);
 themeButton.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem(themeKey,next)}catch(e){}applyTheme(next)});
-document.getElementById("close").onclick=()=>document.getElementById("modal").classList.remove("open");document.getElementById("modal").onclick=e=>{if(e.target.id==="modal")e.currentTarget.classList.remove("open")};renderCats();renderPosts();
+document.getElementById("close").onclick=()=>document.getElementById("modal").classList.remove("open");document.getElementById("modal").onclick=e=>{if(e.target.id==="modal")e.currentTarget.classList.remove("open")};renderCats();renderPosts();loadPublishedArticles();
 </script></body></html>
