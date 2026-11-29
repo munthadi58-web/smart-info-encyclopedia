@@ -1,0 +1,42 @@
+name: Validate Smart Info site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "scripts/**"
+      - "content/**"
+      - ".github/workflows/validate-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python and JSON
+        run: |
+          python -m py_compile scripts/generate_articles.py
+          python -m json.tool content/articles.json > /dev/null
+          python -m json.tool content/seen.json > /dev/null
+      - name: Validate homepage JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+          assert scripts, "No inline JavaScript found"
+          Path("/tmp/smart-info-inline.js").write_text("\n".join(scripts), encoding="utf-8")
+          assert 'id="popularArticles"' in html, "Popular articles section missing"
+          assert "data-related-open" in html, "Related articles UI missing"
+          assert "application/ld+json" in html, "Structured SEO metadata missing"
+          PY
+          node --check /tmp/smart-info-inline.js
