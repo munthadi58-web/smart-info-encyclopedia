@@ -5,7 +5,8 @@ A bilingual Arabic/English knowledge website built with plain HTML, CSS, and Jav
 ## Deployment
 
 - Hosting: Cloudflare Pages
-- Production project URL: https://smartinfo-mtg.pages.dev/
+- Primary custom domain: https://smartinfo.muntasiron.com/
+- Cloudflare Pages fallback URL: https://smartinfo-mtg.pages.dev/
 - Main entry: `index.html`
 
 ## Project files
