@@ -51,16 +51,59 @@ def parse_feed(xml_bytes, source, category):
     return found
 
 def gemini(prompt):
+    """Call Gemini with bounded retries and a secondary model for transient outages."""
+    import time
     key = os.environ["GEMINI_API_KEY"]
-    url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent?key=" + urllib.parse.quote(key)
     payload = {"contents":[{"parts":[{"text":prompt}]}],
                "generationConfig":{"temperature":0.35,"responseMimeType":"application/json"}}
-    data = json.dumps(payload).encode()
-    req = urllib.request.Request(url, data=data, headers={"Content-Type":"application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=90) as response:
-        result = json.loads(response.read().decode())
-    text = result["candidates"][0]["content"]["parts"][0]["text"]
-    return json.loads(text)
+    models = []
+    for model in [MODEL, "gemini-3.7-flash", "gemini-2.5-flash"]:
+        if model and model not in models:
+            models.append(model)
+    last_error = None
+    for model in models:
+        url = "https://generativelanguage.googleapis.com/v1beta/models/" + urllib.parse.quote(model, safe="-") + ":generateContent"
+        data = json.dumps(payload).encode()
+        for attempt in range(4):
+            req = urllib.request.Request(
+                url, data=data,
+                headers={"Content-Type": "application/json", "x-goog-api-key": key},
+                method="POST"
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=180) as response:
+                    result = json.loads(response.read().decode())
+                candidates = result.get("candidates") or []
+                if not candidates:
+                    raise ValueError("Gemini returned no candidates: " + json.dumps(result)[:800])
+                parts = candidates[0].get("content", {}).get("parts", [])
+                text = next((part.get("text", "") for part in parts if part.get("text")), "")
+                if not text:
+                    raise ValueError("Gemini returned an empty response.")
+                return json.loads(text)
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", "replace")[:1200]
+                last_error = RuntimeError(f"{model}: HTTP {exc.code}: {detail}")
+                if exc.code in (429, 500, 502, 503, 504):
+                    if attempt < 3:
+                        delay = min(60, 8 * (2 ** attempt))
+                        print(f"Gemini {model} temporarily unavailable (HTTP {exc.code}); retrying in {delay}s.")
+                        time.sleep(delay)
+                        continue
+                    break
+                if exc.code == 404:
+                    print(f"Gemini model {model} is unavailable; trying fallback model.")
+                    break
+                raise last_error
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+                last_error = RuntimeError(f"{model}: temporary connection/response error: {exc}")
+                if attempt < 3:
+                    delay = min(60, 8 * (2 ** attempt))
+                    print(f"Gemini {model} connection issue; retrying in {delay}s.")
+                    time.sleep(delay)
+                    continue
+                break
+    raise RuntimeError("All Gemini models/retries failed. Last error: " + str(last_error))
 
 def main():
     if not os.getenv("GEMINI_API_KEY"):
