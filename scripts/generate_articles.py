@@ -69,13 +69,15 @@ def gemini(prompt):
         raise RuntimeError("Could not retrieve models enabled for this Gemini API key: " + str(exc))
 
     usable = []
-    preferred = [MODEL, "gemini-2.5-flash", "gemini-2.0-flash"]
+    preferred = [MODEL, "gemini-3.8-flash", "gemini-3.5-flash-lite"]
     for model in available:
         name = model.get("name", "")
         methods = model.get("supportedGenerationMethods", [])
         if name.startswith("models/") and "generateContent" in methods:
             model_id = name.split("/", 1)[1]
-            if "flash" in model_id.lower() and model_id not in usable:
+            low = model_id.lower()
+            blocked = ("image", "tts", "audio", "embedding", "veo", "live", "robotics")
+            if "flash" in low and not any(token in low for token in blocked) and model_id not in usable:
                 usable.append(model_id)
     ordered = [m for m in preferred if m in usable]
     ordered += [m for m in usable if m not in ordered]
@@ -83,7 +85,8 @@ def gemini(prompt):
         raise RuntimeError("This API key has no available Flash model supporting generateContent.")
 
     last_error = None
-    for model in ordered[:4]:
+    # One text model per scheduled run protects the free quota.
+    for model in ordered[:1]:
         url = base + "/models/" + urllib.parse.quote(model, safe="-._") + ":generateContent"
         data = json.dumps(payload).encode()
         for attempt in range(3):
@@ -102,10 +105,12 @@ def gemini(prompt):
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", "replace")[:1000]
                 last_error = RuntimeError(f"{model}: HTTP {exc.code}: {detail}")
-                if exc.code in (429, 500, 502, 503, 504):
-                    if attempt < 2:
-                        delay = 5 * (2 ** attempt)
-                        print(f"{model} temporarily unavailable (HTTP {exc.code}); retrying in {delay}s.")
+                if exc.code == 429:
+                    raise RuntimeError(f"Gemini quota reached (HTTP 429). Wait for quota reset. {detail}")
+                if exc.code in (500, 502, 503, 504):
+                    if attempt == 0:
+                        delay = 20
+                        print(f"{model} temporarily unavailable (HTTP {exc.code}); one retry in {delay}s.")
                         time.sleep(delay)
                         continue
                     break
