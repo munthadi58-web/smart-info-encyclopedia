@@ -21,6 +21,9 @@ A bilingual Arabic/English knowledge website built with plain HTML, CSS, and Jav
 
 ## Automated bilingual publishing
 
+The workflow also runs on updates pushed to `main`, allowing immediate validation of pipeline changes.
+
+
 - Workflow: `.github/workflows/auto-publish.yml` (daily at 06:00 UTC / 09:00 Saudi time, plus manual dispatch).
 - Generator: `scripts/generate_articles.py`.
 - Article store: `content/articles.json`; duplicate registry: `content/seen.json`.
