@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create one reviewed bilingual article from a reputable RSS source.
+"""Create one validated bilingual article from a reputable RSS source.
 
 Requires GEMINI_API_KEY. The script fails closed: it never publishes a draft
 unless the model returns complete Arabic and English copy with source metadata.
