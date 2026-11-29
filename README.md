@@ -29,7 +29,7 @@ Publishing is scheduled daily; content updates can trigger Cloudflare Pages rede
 - Article store: `content/articles.json`; duplicate registry: `content/seen.json`.
 - Sources currently monitored: NASA, World Health Organization, and Google AI RSS feeds.
 - The generator creates Arabic and English versions, checks required fields and minimum article length, retains the original source link, and stops safely when the source or generated draft fails validation.
-- The website loads approved generated articles from `content/articles.json`; the site remains readable if the publishing workflow is unavailable.
+- The website loads generated articles that pass the automated validation checks from `content/articles.json`; this is an automated quality gate, not a human editorial review. The site remains readable if the publishing workflow is unavailable.
 - Required GitHub Actions repository secret: `GEMINI_API_KEY`. Optional repository variable: `GEMINI_MODEL` (defaults to `gemini-3.8-flash` when available).
 - Without `GEMINI_API_KEY`, scheduled runs intentionally skip publishing; no key is embedded in the repository. API free-tier quotas and model availability are controlled by Google and may change.
 - The workflow commits content to `main`, which can trigger the connected Cloudflare Pages deployment.
