@@ -26,6 +26,11 @@ class FeedParserTests(unittest.TestCase):
         self.assertEqual(items[0]["url"], "https://example.org/atom")
         self.assertEqual(items[0]["title"], "Atom story")
 
+    def test_rejects_malformed_http_urls(self):
+        for url in (b"http-not-a-scheme://example.org/story", b"https:///missing-host"):
+            xml = b"<rss><channel><item><title>Bad URL</title><link>" + url + b"</link></item></channel></rss>"
+            self.assertEqual(GEN.parse_feed(xml, "Example", "science"), [])
+
     def test_rejects_entries_without_http_source(self):
         xml = b"""<rss><channel><item><title>Unsafe story</title><link>javascript:alert(1)</link></item></channel></rss>"""
         self.assertEqual(GEN.parse_feed(xml, "Example", "science"), [])
