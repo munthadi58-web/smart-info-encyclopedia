@@ -56,7 +56,7 @@ class FeedParserTests(unittest.TestCase):
 
     def test_rejects_fewer_than_three_paragraphs(self):
         article = self.valid_article()
-        article["body_ar"] = article["body_ar"].replace("\\n\\n", " ")
+        article["body_ar"] = " ".join(article["body_ar"].split())
         with self.assertRaisesRegex(ValueError, "3 paragraphs"):
             GEN.validate_article(article, {"url": "https://example.org/story", "category": "science"})
 
