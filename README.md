@@ -21,7 +21,7 @@ A bilingual Arabic/English knowledge website built with plain HTML, CSS, and Jav
 
 ## Automated bilingual publishing
 
-The workflow also runs on updates pushed to `main`, allowing immediate validation of pipeline changes.
+Publishing is scheduled daily; content updates can trigger Cloudflare Pages redeployment.
 
 
 - Workflow: `.github/workflows/auto-publish.yml` (daily at 06:00 UTC / 09:00 Saudi time, plus manual dispatch).
@@ -30,7 +30,7 @@ The workflow also runs on updates pushed to `main`, allowing immediate validatio
 - Sources currently monitored: NASA, World Health Organization, and Google AI RSS feeds.
 - The generator creates Arabic and English versions, checks required fields and minimum article length, retains the original source link, and stops safely when the source or generated draft fails validation.
 - The website loads approved generated articles from `content/articles.json`; the site remains readable if the publishing workflow is unavailable.
-- Required GitHub Actions repository secret: `GEMINI_API_KEY`. Optional repository variable: `GEMINI_MODEL` (defaults to `gemini-2.5-flash`).
+- Required GitHub Actions repository secret: `GEMINI_API_KEY`. Optional repository variable: `GEMINI_MODEL` (defaults to `gemini-3.8-flash` when available).
 - Without `GEMINI_API_KEY`, scheduled runs intentionally skip publishing; no key is embedded in the repository. API free-tier quotas and model availability are controlled by Google and may change.
 - The workflow commits content to `main`, which can trigger the connected Cloudflare Pages deployment.
 
