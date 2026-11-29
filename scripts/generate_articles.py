@@ -128,6 +128,37 @@ def gemini(prompt):
                 break
     raise RuntimeError("Selected text model failed. No additional model was attempted to protect the free quota. Last error: " + str(last_error))
 
+
+def validate_article(article, item):
+    """Fail closed unless the generated bilingual article meets editorial minimums."""
+    if not isinstance(article, dict):
+        raise ValueError("Quality gate failed: response must be a JSON object.")
+    if article.get("reject") is True:
+        return None
+    required = ("title_ar", "title_en", "summary_ar", "summary_en", "body_ar", "body_en")
+    if any(not isinstance(article.get(key), str) or len(article[key].strip()) < 25 for key in required):
+        raise ValueError("Quality gate failed: missing or too-short bilingual fields.")
+    for language in ("ar", "en"):
+        body = article["body_" + language].strip()
+        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        if len(body) < 900 or len(paragraphs) < 3:
+            raise ValueError("Quality gate failed: each language needs at least 900 characters and 3 paragraphs.")
+        if len(set(paragraphs)) != len(paragraphs):
+            raise ValueError("Quality gate failed: repeated paragraphs detected.")
+    source_url = item.get("url", "")
+    parsed = urllib.parse.urlparse(source_url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("Quality gate failed: source URL is invalid.")
+    allowed_categories = {"tech", "cars", "money", "science", "travel", "life", "apps"}
+    category = article.get("category", item.get("category", "science"))
+    if category not in allowed_categories:
+        category = item.get("category", "science")
+    return {
+        "category": category,
+        **{key: article[key].strip() for key in required},
+    }
+
+
 def main():
     if not os.getenv("GEMINI_API_KEY"):
         print("SKIP: GEMINI_API_KEY is not configured. No article was published.")
@@ -163,19 +194,13 @@ unsupported claims. Source details: """ + json.dumps(item, ensure_ascii=False)
             print("SKIP: Gemini free quota is exhausted. No article was published; the next scheduled run will try again.")
             return 0
         raise
-    if article.get("reject"):
+    normalized = validate_article(article, item)
+    if normalized is None:
         seen.add(item["id"])
         SEEN.write_text(json.dumps(sorted(seen), ensure_ascii=False, indent=2), "utf-8")
         print("Rejected: source did not support a safe, useful article.")
         return 0
-    required = ["title_ar","title_en","summary_ar","summary_en","body_ar","body_en"]
-    if any(not isinstance(article.get(k), str) or len(article[k].strip()) < 25 for k in required):
-        raise ValueError("Quality gate failed: missing bilingual fields.")
-    if len(article["body_ar"]) < 900 or len(article["body_en"]) < 900:
-        raise ValueError("Quality gate failed: article body is too short.")
-    category = article.get("category", item["category"])
-    if category not in {"tech","cars","money","science","travel","life","apps"}:
-        category = item["category"]
+    article = normalized
     slug = re.sub(r"[^a-z0-9]+", "-", article["title_en"].lower()).strip("-")[:70] or item["id"][:12]
     record = {
         "id": item["id"], "slug": slug, "category": category,
