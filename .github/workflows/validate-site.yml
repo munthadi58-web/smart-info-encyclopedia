@@ -38,5 +38,9 @@ jobs:
           assert 'id="popularArticles"' in html, "Popular articles section missing"
           assert "data-related-open" in html, "Related articles UI missing"
           assert "application/ld+json" in html, "Structured SEO metadata missing"
+          assert 'escapeHTML(t(p.bodyAr,p.bodyEn))' in html, "Article body escaping missing"
+          assert 'escapeHTML(t(p.ar,p.en))' in html, "Article title escaping missing"
+          assert 'const category=cats.find(c=>c.id===cat)||cats[cats.length-1]' in html, "Article category fallback missing"
+          assert 'suggestionBox.addEventListener("keydown"' in html, "Search keyboard navigation missing"
           PY
           node --check /tmp/smart-info-inline.js
