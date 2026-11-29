@@ -38,15 +38,15 @@ class FeedParserTests(unittest.TestCase):
             "title_en": "A Valid English Article Title",
             "summary_ar": "ملخص عربي يشرح موضوع المقال ومصدره بصورة واضحة.",
             "summary_en": "An English summary explaining the article topic and source clearly.",
-            "body_ar": "\\n\\n".join([paragraph + str(i) for i in range(3)]),
-            "body_en": "\\n\\n".join([paragraph + str(i) for i in range(3)]),
+            "body_ar": "\n\n".join([paragraph + str(i) for i in range(3)]),
+            "body_en": "\n\n".join([paragraph + str(i) for i in range(3)]),
             "category": "science",
         }
 
     def test_accepts_complete_three_paragraph_bilingual_article(self):
         article = GEN.validate_article(self.valid_article(), {"url": "https://example.org/story", "category": "science"})
         self.assertEqual(article["category"], "science")
-        self.assertEqual(len(article["body_ar"].split("\\n\\n")), 3)
+        self.assertEqual(len(article["body_ar"].split("\n\n")), 3)
 
     def test_rejects_short_bilingual_body(self):
         article = self.valid_article()
