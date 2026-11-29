@@ -89,7 +89,7 @@ def gemini(prompt):
     for model in ordered[:1]:
         url = base + "/models/" + urllib.parse.quote(model, safe="-._") + ":generateContent"
         data = json.dumps(payload).encode()
-        for attempt in range(3):
+        for attempt in range(2):
             req = urllib.request.Request(url, data=data, headers=headers, method="POST")
             try:
                 with urllib.request.urlopen(req, timeout=120) as response:
@@ -115,16 +115,17 @@ def gemini(prompt):
                         continue
                     break
                 if exc.code in (400, 404):
-                    print(f"{model} is not usable for this request; trying another enabled model.")
+                    print(f"{model} is not usable for this request; stopping without spending quota on another model.")
                     break
                 raise last_error
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
                 last_error = RuntimeError(f"{model}: request/response error: {exc}")
-                if attempt < 2:
-                    time.sleep(5 * (2 ** attempt))
+                if attempt == 0:
+                    print(f"{model} request timed out or returned invalid JSON; one retry after 15s.")
+                    time.sleep(15)
                     continue
                 break
-    raise RuntimeError("All discovered Flash models failed. Last error: " + str(last_error))
+    raise RuntimeError("Selected text model failed. No additional model was attempted to protect the free quota. Last error: " + str(last_error))
 
 def main():
     if not os.getenv("GEMINI_API_KEY"):
