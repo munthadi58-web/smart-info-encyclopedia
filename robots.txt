@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://smartinfo-mtg.pages.dev/sitemap.xml
+Sitemap: https://smartinfo.muntasiron.com/sitemap.xml
