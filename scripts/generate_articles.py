@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "content"
 ARTICLES = CONTENT / "articles.json"
 SEEN = CONTENT / "seen.json"
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.8-flash").strip()
 FEEDS = [
     ("NASA", "https://www.nasa.gov/news-release/feed/", "science"),
     ("World Health Organization", "https://www.who.int/rss-feeds/news-english.xml", "science"),
