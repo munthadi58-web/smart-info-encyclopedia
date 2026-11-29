@@ -44,7 +44,8 @@ def parse_feed(xml_bytes, source, category):
                     link = child.attrib.get("href", "")
         desc = val({"description", "summary", "content"})
         guid = val({"guid", "id"}) or link or title
-        if title and link.startswith("http"):
+        parsed_link = urllib.parse.urlparse(link)
+        if title and parsed_link.scheme in {"http", "https"} and parsed_link.netloc:
             found.append({"title": title[:300], "url": link, "summary": re.sub(r"<[^>]+>", " ", desc)[:1800],
                           "source": source, "category": category,
                           "id": hashlib.sha256(guid.encode()).hexdigest()})
