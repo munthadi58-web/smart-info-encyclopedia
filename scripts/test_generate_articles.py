@@ -34,7 +34,7 @@ class FeedParserTests(unittest.TestCase):
     def valid_article(self):
         paragraph = "This paragraph contains supported explanatory detail. " * 7
         return {
-            "title_ar": "عنوان عربي صالح للاختبار",
+            "title_ar": "عنوان عربي صالح للاختبار والتحقق من جودة المحتوى",
             "title_en": "A Valid English Article Title",
             "summary_ar": "ملخص عربي يشرح موضوع المقال ومصدره بصورة واضحة.",
             "summary_en": "An English summary explaining the article topic and source clearly.",
