@@ -50,13 +50,13 @@ class FeedParserTests(unittest.TestCase):
 
     def test_rejects_short_bilingual_body(self):
         article = self.valid_article()
-        article["body_en"] = "Too short."
+        article["body_en"] = "This body is deliberately shorter than the required minimum."
         with self.assertRaisesRegex(ValueError, "900 characters"):
             GEN.validate_article(article, {"url": "https://example.org/story", "category": "science"})
 
     def test_rejects_fewer_than_three_paragraphs(self):
         article = self.valid_article()
-        article["body_ar"] = " ".join([article["body_ar"]] * 1)
+        article["body_ar"] = article["body_ar"].replace("\\n\\n", " ")
         with self.assertRaisesRegex(ValueError, "3 paragraphs"):
             GEN.validate_article(article, {"url": "https://example.org/story", "category": "science"})
 
