@@ -31,6 +31,39 @@ class FeedParserTests(unittest.TestCase):
             xml = b"<rss><channel><item><title>Bad URL</title><link>" + url + b"</link></item></channel></rss>"
             self.assertEqual(GEN.parse_feed(xml, "Example", "science"), [])
 
+    def valid_article(self):
+        paragraph = "This paragraph contains supported explanatory detail. " * 7
+        return {
+            "title_ar": "عنوان عربي صالح للاختبار",
+            "title_en": "A Valid English Article Title",
+            "summary_ar": "ملخص عربي يشرح موضوع المقال ومصدره بصورة واضحة.",
+            "summary_en": "An English summary explaining the article topic and source clearly.",
+            "body_ar": "\\n\\n".join([paragraph + str(i) for i in range(3)]),
+            "body_en": "\\n\\n".join([paragraph + str(i) for i in range(3)]),
+            "category": "science",
+        }
+
+    def test_accepts_complete_three_paragraph_bilingual_article(self):
+        article = GEN.validate_article(self.valid_article(), {"url": "https://example.org/story", "category": "science"})
+        self.assertEqual(article["category"], "science")
+        self.assertEqual(len(article["body_ar"].split("\\n\\n")), 3)
+
+    def test_rejects_short_bilingual_body(self):
+        article = self.valid_article()
+        article["body_en"] = "Too short."
+        with self.assertRaisesRegex(ValueError, "900 characters"):
+            GEN.validate_article(article, {"url": "https://example.org/story", "category": "science"})
+
+    def test_rejects_fewer_than_three_paragraphs(self):
+        article = self.valid_article()
+        article["body_ar"] = " ".join([article["body_ar"]] * 1)
+        with self.assertRaisesRegex(ValueError, "3 paragraphs"):
+            GEN.validate_article(article, {"url": "https://example.org/story", "category": "science"})
+
+    def test_rejects_invalid_source_url_before_publication(self):
+        with self.assertRaisesRegex(ValueError, "source URL is invalid"):
+            GEN.validate_article(self.valid_article(), {"url": "javascript:alert(1)", "category": "science"})
+
     def test_rejects_entries_without_http_source(self):
         xml = b"""<rss><channel><item><title>Unsafe story</title><link>javascript:alert(1)</link></item></channel></rss>"""
         self.assertEqual(GEN.parse_feed(xml, "Example", "science"), [])
