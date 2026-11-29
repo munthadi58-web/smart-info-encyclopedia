@@ -140,7 +140,7 @@ def validate_article(article, item):
         raise ValueError("Quality gate failed: missing or too-short bilingual fields.")
     for language in ("ar", "en"):
         body = article["body_" + language].strip()
-        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         if len(body) < 900 or len(paragraphs) < 3:
             raise ValueError("Quality gate failed: each language needs at least 900 characters and 3 paragraphs.")
         if len(set(paragraphs)) != len(paragraphs):
