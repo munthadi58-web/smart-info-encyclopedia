@@ -155,7 +155,13 @@ body_en, category (one of tech,cars,money,science,travel,life,apps).
 Both bodies must be substantive (at least 3 paragraphs, each language at least
 900 characters). Clearly distinguish confirmed facts from context. Include no
 unsupported claims. Source details: """ + json.dumps(item, ensure_ascii=False)
-    article = gemini(prompt)
+    try:
+        article = gemini(prompt)
+    except RuntimeError as exc:
+        if "Gemini quota reached (HTTP 429)" in str(exc):
+            print("SKIP: Gemini free quota is exhausted. No article was published; the next scheduled run will try again.")
+            return 0
+        raise
     if article.get("reject"):
         seen.add(item["id"])
         SEEN.write_text(json.dumps(sorted(seen), ensure_ascii=False, indent=2), "utf-8")
