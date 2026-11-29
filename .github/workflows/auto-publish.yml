@@ -3,6 +3,10 @@ name: Smart Info — bilingual auto publishing
 on:
   push:
     branches: [main]
+    paths:
+      - "scripts/generate_articles.py"
+      - "content/**"
+      - ".github/workflows/auto-publish.yml"
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
