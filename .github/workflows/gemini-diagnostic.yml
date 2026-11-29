@@ -1,0 +1,87 @@
+name: Smart Info — Gemini connection diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Gemini API key and available models
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, time, urllib.request, urllib.error
+
+          key = os.getenv("GEMINI_API_KEY")
+          if not key:
+              print("RESULT: GEMINI_API_KEY secret is missing.")
+              sys.exit(1)
+
+          base = "https://generativelanguage.googleapis.com/v1beta"
+          headers = {"x-goog-api-key": key}
+          req = urllib.request.Request(base + "/models?pageSize=1000", headers=headers)
+          try:
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  data = json.loads(response.read().decode())
+              print("MODEL_LIST: HTTP 200")
+          except urllib.error.HTTPError as exc:
+              detail = exc.read().decode("utf-8", "replace")[:500]
+              print(f"MODEL_LIST: HTTP {exc.code}: {detail}")
+              sys.exit(1)
+          except Exception as exc:
+              print("MODEL_LIST: connection error:", type(exc).__name__, str(exc)[:300])
+              sys.exit(1)
+
+          models = []
+          for item in data.get("models", []):
+              name = item.get("name", "")
+              methods = item.get("supportedGenerationMethods", [])
+              if name.startswith("models/") and "generateContent" in methods and "flash" in name.lower():
+                  models.append(name.split("/", 1)[1])
+
+          # Prefer stable, generally available Flash models; test at most five.
+          preferred = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]
+          ordered = [m for m in preferred if m in models]
+          ordered += [m for m in sorted(models) if m not in ordered and "preview" not in m.lower() and "tts" not in m.lower()]
+          ordered = ordered[:5]
+          print("FLASH_MODELS_FOUND:", len(models))
+          print("MODELS_TO_TEST:", ", ".join(ordered) if ordered else "none")
+          if not ordered:
+              print("RESULT: No Flash model with generateContent is available to this key.")
+              sys.exit(1)
+
+          payload = json.dumps({
+              "contents": [{"parts": [{"text": "Reply with exactly: OK"}]}],
+              "generationConfig": {"temperature": 0, "maxOutputTokens": 8}
+          }).encode()
+          success = False
+          for model in ordered:
+              url = base + "/models/" + model + ":generateContent"
+              request = urllib.request.Request(url, data=payload,
+                  headers={**headers, "Content-Type": "application/json"}, method="POST")
+              started = time.time()
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      result = json.loads(response.read().decode())
+                  parts = (result.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+                  answer = " ".join(p.get("text", "") for p in parts).strip()
+                  elapsed = round(time.time() - started, 1)
+                  print(f"MODEL_TEST: {model} SUCCESS in {elapsed}s; response={answer[:80]!r}")
+                  success = True
+                  break
+              except urllib.error.HTTPError as exc:
+                  detail = exc.read().decode("utf-8", "replace")[:350]
+                  print(f"MODEL_TEST: {model} HTTP {exc.code}; {detail}")
+              except Exception as exc:
+                  print(f"MODEL_TEST: {model} {type(exc).__name__}: {str(exc)[:250]}")
+          if not success:
+              print("RESULT: API key can list models, but every tested Flash model failed a minimal generation request.")
+              sys.exit(1)
+          print("RESULT: Gemini key, model access, and text generation are working.")
+          PY
