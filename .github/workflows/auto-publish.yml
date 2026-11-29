@@ -1,6 +1,8 @@
 name: Smart Info — bilingual auto publishing
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
