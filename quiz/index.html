@@ -47,6 +47,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1080px,calc(100
 </section>
 <aside class="panel side"><div class="side-block"><h3 data-ar="🏅 أفضل اللاعبين على جهازك" data-en="🏅 Local leaderboard">🏅 أفضل اللاعبين على جهازك</h3><div id="leaderboard"><div class="empty-leader" data-ar="ابدأ أول جولة لتظهر نتيجتك هنا." data-en="Play your first round to see your score here.">ابدأ أول جولة لتظهر نتيجتك هنا.</div></div></div><div class="side-block"><h3 data-ar="كيف تلعب؟" data-en="How to play">كيف تلعب؟</h3><ol class="side-list"><li data-ar="اختر القسم الذي تحبه." data-en="Choose your favorite category.">اختر القسم الذي تحبه.</li><li data-ar="أجب عن 15 سؤالاً، ولك 15 ثانية لكل سؤال." data-en="Answer 15 questions, with 15 seconds each.">Answer 15 questions, with 15 seconds each.</li><li data-ar="اكسب نقاطاً إضافية كلما أجبت أسرع." data-en="Earn bonus points for faster answers.">اكسب نقاطاً إضافية كلما أجبت أسرع.</li><li data-ar="شارك رابط التحدي مع صديقك وقارنا النتائج." data-en="Share the challenge link and compare scores.">شارك رابط التحدي مع صديقك وقارنا النتائج.</li></ol></div></aside></div></main>
 <footer class="footer">© <span id="year"></span> Smart Info Encyclopedia · Smart Quiz Challenge</footer><div class="toast" id="toast" role="status"></div>
+<script src="./questions.js"></script>
 <script>
 
 const QUIZ_API_URL="https://vymeqqloplfffrqucyxu.supabase.co";
@@ -82,6 +83,7 @@ const BANK=[
 {c:"sports",q:"في أي رياضة تُستخدم الكرة الصفراء الصغيرة والمضرب؟",e:"In which sport is a small yellow ball hit with a racket?",a:["التنس","السباحة","الملاكمة","الجمباز"],en:["Tennis","Swimming","Boxing","Gymnastics"],k:0,why:"التنس رياضة تُلعب بمضرب وكرة صغيرة.",whyEn:"Tennis is played with a racket and a small ball."},
 {c:"sports",q:"كم نقطة تُحتسب للتسديدة من خارج قوس الثلاث نقاط في كرة السلة؟",e:"How many points is a shot worth from beyond the three-point line in basketball?",a:["1","2","3","4"],en:["1","2","3","4"],k:2,why:"تُحتسب ثلاث نقاط للتسديدة الناجحة من خارج القوس.",whyEn:"A successful shot from beyond the arc is worth three points."}
 ];
+BANK.push(...(window.SMART_QUIZ_EXTRA||[]));
 const CAT={science:["العلوم","Science"],geography:["الجغرافيا","Geography"],technology:["التكنولوجيا","Technology"],history:["التاريخ","History"],sports:["الرياضة","Sports"]};
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);const challengeSeed=params.get("challenge");const sharedCategory=params.get("category");const isChallenge=!!challengeSeed;
